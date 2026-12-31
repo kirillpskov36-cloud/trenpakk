@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Турник</title>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trenpak</title>
 <style>
 :root{color-scheme:dark;--bg:#1b1d22;--card:#25282f;--line:#393d47;--text:#ece8e1;--dim:#a5a8b0;--hot:#ff7a45}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -7,7 +7,7 @@ body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 Roboto,system
 button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0}
 h1{font-size:28px;line-height:1.15;margin:4px 0 2px}h2{font-size:18px;margin:0}
 p{margin:0}.dim{color:var(--dim);font-size:14px}
-.seg{display:flex;gap:8px;margin:16px 0}.seg button{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);color:var(--dim)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}.seg button{flex:1;min-width:76px;height:48px;border-radius:12px;border:1px solid var(--line);color:var(--dim)}
 .seg .on{border-color:var(--hot);color:var(--text)}
 .card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
 .sets{display:flex;gap:8px;margin-top:12px}
@@ -23,38 +23,53 @@ nav button{flex:1;height:60px;color:var(--dim)}nav .on{color:var(--hot);font-wei
 #rest button{height:52px;padding-left:20px}
 input{width:100%;height:48px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 12px;user-select:text}
 label{flex:1;font-size:14px;color:var(--dim)}.del{min-height:48px;min-width:48px;color:var(--dim);font-size:14px}
+.item{display:flex;width:100%;min-height:56px;align-items:center;justify-content:space-between;gap:12px;text-align:left;border-top:1px solid var(--line);padding:8px 0}
+.item span:last-child{color:var(--dim);font-size:14px;white-space:nowrap}.alt{width:100%;min-height:52px;border-radius:14px;border:1px solid var(--line);margin-top:12px}.back{min-height:48px;color:var(--hot)}
+.f{display:block;margin-top:12px}.f input{margin-top:4px;font-size:16px;color:var(--text)}.three{display:flex;gap:8px;margin-top:12px}.three .alt{margin:0}.alt:disabled{opacity:.35}
 </style></head><body><main id="app"></main>
 <div id="rest"><span id="rt"></span><button onclick="stopRest()">Убрать</button></div>
 <nav id="nav"></nav>
 <script>
-const GRIPS=['обычный хват','широкий хват','узкий обратный хват'];
-const PLAN={1:{t:'Спина и бицепс',rest:120,ex:[
- {id:'pull',n:'Подтягивания',s:3,lo:8,hi:11,w:0,st:2.5},
- {id:'curl',n:'Сгибания',s:3,lo:8,hi:12,w:10,st:1,u:'на руку'},
- {id:'legs',n:'Подъёмы ног в висе',s:2,lo:8,hi:15,tip:'В конце подкрути таз к рёбрам'}]},
-2:{t:'Грудь, плечи, трицепс, ноги',rest:75,ex:[
+const LIB=[
+ {id:'pull',n:'Подтягивания',s:3,lo:8,hi:11,w:0,st:2.5,vars:['обычный хват','широкий хват','узкий обратный хват']},
+ {id:'curl',n:'Сгибания',s:3,lo:8,hi:12,w:10,st:1,u:'на руку',vars:['обычные','молот']},
+ {id:'legs',n:'Подъёмы ног в висе',s:2,lo:8,hi:15,w:0,st:0,tip:'В конце подкрути таз к рёбрам'},
  {id:'push',n:'Отжимания',s:3,lo:10,hi:20,w:0,st:2.5,tip:'Почти до отказа'},
  {id:'side',n:'Махи в сторону',s:3,lo:12,hi:20,w:5,st:1,u:'на руку',tip:'Веди локтем, не выше плеча'},
  {id:'tri',n:'Разгибания из-за головы',s:2,lo:15,hi:20,w:5,st:1,u:'на руку',tip:'Проверь замки на гантели'},
- {id:'bulg',n:'Болгарские приседания',s:2,lo:10,hi:15,w:0,st:1,u:'на ногу'}]}};
-let S={log:[],w:{},cur:null,meas:[]},tab='day',sel=null,end=0;
+ {id:'bulg',n:'Болгарские приседания',s:2,lo:10,hi:15,w:0,st:1,u:'на ногу'},
+ {id:'narrow',n:'Узкие отжимания',s:3,lo:8,hi:15,w:0,st:2.5},
+ {id:'row',n:'Тяга гантели в наклоне',s:3,lo:8,hi:12,w:15,st:1,u:'на руку',tip:'Спина прямая, тяни локоть к поясу'},
+ {id:'press',n:'Жим гантели стоя',s:3,lo:6,hi:10,w:10,st:1,u:'на руку',tip:'Проверь замки на гантели'},
+ {id:'rear',n:'Махи в наклоне',s:3,lo:12,hi:20,w:4,st:1,u:'на руку'},
+ {id:'rdl',n:'Румынская тяга',s:3,lo:10,hi:15,w:20,st:1,tip:'Спина прямая, таз назад'},
+ {id:'squat',n:'Приседания с гантелью',s:3,lo:10,hi:20,w:15,st:1},
+ {id:'calf',n:'Подъёмы на носки',s:3,lo:12,hi:20,w:10,st:1,u:'на ногу'},
+ {id:'hang',n:'Подтягивания с поднятыми ногами',s:2,lo:4,hi:8,w:0,st:0},
+ {id:'crunch',n:'Скручивания',s:3,lo:12,hi:20,w:0,st:0}];
+const cp=x=>JSON.parse(JSON.stringify(x)),lib=(...a)=>a.map(i=>cp(LIB.find(e=>e.id==i)));
+const DEF=()=>[{id:1,t:'Спина и бицепс',rest:120,ex:lib('pull','curl','legs')},{id:2,t:'Грудь, плечи, трицепс, ноги',rest:75,ex:lib('push','side','tri','bulg')}];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={log:[],w:{},cur:null,meas:[],plan:null},ed=null,tab='day',sel=null,end=0;
 try{S=Object.assign(S,JSON.parse(localStorage.turnik||'{}'))}catch(e){}
+if(!S.plan||!S.plan.length)S.plan=DEF();
+const D=id=>S.plan.find(d=>d.id==id);
 const save=()=>{try{localStorage.turnik=JSON.stringify(S)}catch(e){}};
 const $=i=>document.getElementById(i);
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
 const fd=s=>new Date(s+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long',weekday:'short'});
 const kg=x=>x?String(x).replace('.',',')+' кг':'без веса';
 const any=c=>c&&Object.values(c.sets).some(a=>a.some(Boolean));
-const next=()=>S.log.length?3-S.log[S.log.length-1].day:1;
-function cur(){if(!S.cur)S.cur={day:next(),sets:{}};return S.cur}
-const cnt=d=>S.log.filter(l=>l.day==d).length;
-function vari(e){if(e.id=='pull')return GRIPS[cnt(1)%3];if(e.id=='curl')return cnt(1)%2?'молот':'обычные';return ''}
+const next=()=>{const l=S.log[S.log.length-1],i=l?S.plan.findIndex(d=>d.id==l.day):-1;return S.plan[(i+1)%S.plan.length].id};
+function cur(){if(!S.cur||!D(S.cur.day))S.cur={day:next(),sets:{}};return S.cur}
+function vari(e){const v=e.vars||[];return v.length?v[S.log.filter(l=>l.ex.some(x=>x.id==e.id)).length%v.length]:''}
 const wt=e=>S.w[e.id]??e.w;
 function last(e){const v=vari(e);for(let i=S.log.length;i--;){const x=S.log[i].ex.find(x=>x.id==e.id&&x.v==v);if(x)return x}}
-function dayView(){const c=cur(),P=PLAN[c.day];
- let h=`<p class="dim">${fd(today())}</p><h1>${P.t}</h1><div class="seg">${[1,2].map(d=>`<button class="${c.day==d?'on':''}" onclick="pick(${d})">День ${d}</button>`).join('')}</div>`;
+function dayView(){const c=cur(),P=D(c.day);
+ let h=`<p class="dim">${fd(today())}</p><h1>${esc(P.t)}</h1><div class="seg">${S.plan.map((d,i)=>`<button class="${c.day==d.id?'on':''}" onclick="pick(${d.id})">День ${i+1}</button>`).join('')}</div>`;
+ if(!P.ex.length)h+='<div class="card">В этом дне нет упражнений. Добавь их во вкладке «План».</div>';
  for(const e of P.ex){const a=c.sets[e.id]||[],v=vari(e),l=last(e),f=sel&&sel[0]==e.id;
-  h+=`<section class="card"><h2>${e.n}</h2><p class="dim">${[v,`${e.s}×${e.lo}–${e.hi}${e.u?' '+e.u:''}`].filter(Boolean).join(', ')}</p>`;
+  h+=`<section class="card"><h2>${esc(e.n)}</h2><p class="dim">${[esc(v),`${e.s}×${e.lo}–${e.hi}${e.u?' '+e.u:''}`].filter(Boolean).join(', ')}</p>`;
   if(l)h+=`<p class="dim">В прошлый раз: ${l.r.join(', ')}${e.st?' ('+kg(l.w)+')':''}</p>`;
   else if(e.tip)h+=`<p class="dim">${e.tip}</p>`;
   if(l&&e.st&&l.w>=wt(e)&&l.r.length>=e.s&&l.r.every(r=>r>=e.hi))h+=`<p class="hint">Все подходы по максимуму, добавь вес</p>`;
@@ -65,24 +80,51 @@ function dayView(){const c=cur(),P=PLAN[c.day];
  return h+`<button class="big" ${any(c)?'':'disabled'} onclick="fin()">Закончить день</button><p class="dim" style="margin-top:12px">Подходы можно раскидать по дню. Оставляй 1–2 повтора в запасе. Один день в неделю отдыхай.</p>`}
 function histView(){let h='<h1>История</h1><p class="dim" style="margin-bottom:16px">Тренировок: '+S.log.length+'</p>';
  if(!S.log.length)h+='<div class="card">Закончи первую тренировку, и она появится здесь.</div>';
- S.log.map((l,i)=>[l,i]).reverse().forEach(([l,i])=>{h+=`<section class="card"><div class="row" style="margin:0"><h2>${fd(l.d)}</h2><button class="del" onclick="del('log',${i})">Удалить</button></div>${l.ex.map(x=>`<p>${x.n}${x.v?', '+x.v:''}: ${x.r.join(', ')}${x.w?' ('+kg(x.w)+')':''}</p>`).join('')}</section>`});return h}
+ S.log.map((l,i)=>[l,i]).reverse().forEach(([l,i])=>{h+=`<section class="card"><div class="row" style="margin:0"><h2>${fd(l.d)}</h2><button class="del" onclick="del('log',${i})">Удалить</button></div>${l.ex.map(x=>`<p>${esc(x.n)}${x.v?', '+esc(x.v):''}: ${x.r.join(', ')}${x.w?' ('+kg(x.w)+')':''}</p>`).join('')}</section>`});return h}
 function measView(){let h=`<h1>Замеры</h1><p class="dim" style="margin-bottom:16px">Раз в месяц, утром, до тренировки. Руку меряй расслабленной.</p><section class="card"><div class="row" style="margin:0"><label>Рука, см<input id="arm" inputmode="decimal"></label><label>Талия, см<input id="waist" inputmode="decimal"></label></div><button class="big" style="margin-top:12px" onclick="addM()">Сохранить замер</button></section>`;
  S.meas.map((m,i)=>[m,i]).reverse().forEach(([m,i])=>{h+=`<section class="card row" style="margin-top:0"><div><h2>${fd(m.d)}</h2><p>${[m.arm&&'Рука '+m.arm+' см',m.waist&&'Талия '+m.waist+' см'].filter(Boolean).join(', ').replace(/\./g,',')}</p></div><button class="del" onclick="del('meas',${i})">Удалить</button></section>`});return h}
-function draw(){$('app').innerHTML={day:dayView,hist:histView,meas:measView}[tab]();
- $('nav').innerHTML=[['day','Сегодня'],['hist','История'],['meas','Замеры']].map(([k,t])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${t}</button>`).join('');save()}
-function go(t){tab=t;sel=null;draw();scrollTo(0,0)}
+function draw(){$('app').innerHTML={day:dayView,plan:planView,hist:histView,meas:measView}[tab]();
+ $('nav').innerHTML=[['day','Сегодня'],['plan','План'],['hist','История'],['meas','Замеры']].map(([k,t])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${t}</button>`).join('');save()}
+function go(t){tab=t;sel=null;ed=null;draw();scrollTo(0,0)}
 function pick(d){if(d==S.cur.day)return;if(any(S.cur)&&!confirm('Сменить день? Отмеченные подходы сбросятся.'))return;S.cur={day:d,sets:{}};sel=null;stopRest();draw()}
-const ex=id=>PLAN[S.cur.day].ex.find(e=>e.id==id);
+const ex=id=>D(S.cur.day).ex.find(e=>e.id==id);
 function tap(id,i){const a=S.cur.sets[id]=S.cur.sets[id]||[],e=ex(id);
  if(!a[i]){const l=last(e);a[i]=(l&&l.r[i])||e.lo;sel=[id,i];startRest()}
  else if(sel&&sel[0]==id&&sel[1]==i){a[i]=0;sel=null;stopRest()}else sel=[id,i];draw()}
 function rep(d){const a=S.cur.sets[sel[0]];a[sel[1]]=Math.max(1,a[sel[1]]+d);draw()}
 function wgt(id,d){const e=ex(id);S.w[id]=Math.max(0,wt(e)+d*e.st);draw()}
-function fin(){const c=S.cur;const x=PLAN[c.day].ex.map(e=>({id:e.id,n:e.n,v:vari(e),w:e.st?wt(e):0,r:(c.sets[e.id]||[]).filter(Boolean)})).filter(x=>x.r.length);
- S.log.push({d:today(),day:c.day,ex:x});S.cur=null;stopRest();go('hist')}
+function fin(){const c=S.cur;const x=D(c.day).ex.map(e=>({id:e.id,n:e.n,v:vari(e),w:e.st?wt(e):0,r:(c.sets[e.id]||[]).slice(0,e.s).filter(Boolean)})).filter(x=>x.r.length);
+ if(!x.length)return;S.log.push({d:today(),day:c.day,ex:x});S.cur=null;stopRest();go('hist')}
 function del(k,i){if(confirm('Удалить запись?')){S[k].splice(i,1);if(!any(S.cur))S.cur=null;draw()}}
 function addM(){const g=i=>{const v=parseFloat($(i).value.replace(',','.'));return v>0?v:0};const m={d:today(),arm:g('arm'),waist:g('waist')};if(m.arm||m.waist){S.meas.push(m);draw()}}
-function startRest(){end=Date.now()+PLAN[S.cur.day].rest*1e3;tick()}
+const stp=(l,v,f)=>`<div class="row"><span>${l}</span><div class="step"><button aria-label="${l}: меньше" onclick="${f}(-1)">−</button><b>${v}</b><button aria-label="${l}: больше" onclick="${f}(1)">+</button></div></div>`;
+const E=()=>D(ed.d).ex.find(e=>e.id==ed.x);
+function open_(o){ed=o;draw();scrollTo(0,0)}
+function planView(){
+ if(!ed)return `<h1>План</h1><p class="dim" style="margin-bottom:16px">Дни идут по кругу, сверху вниз.</p>`+S.plan.map((d,i)=>`<section class="card" style="padding-bottom:4px"><button class="item" style="border:0;padding-top:0" onclick="open_({d:${d.id}})"><span><span class="dim">День ${i+1}</span><br><b>${esc(d.t)}</b></span><span>Изменить</span></button>${d.ex.map(e=>`<button class="item" onclick="open_({d:${d.id},x:'${e.id}'})"><span>${esc(e.n)}</span><span>${e.s}×${e.lo}–${e.hi}</span></button>`).join('')}</section>`).join('')+`<button class="big" onclick="addDay()">Добавить день</button><button class="alt" onclick="reset()">Вернуть исходный план</button>`;
+ const d=D(ed.d);
+ if(ed.add)return `<button class="back" onclick="back()">Назад</button><h1>Добавить упражнение</h1><section class="card" style="margin-top:16px"><label class="f" style="margin:0">Своё упражнение<input id="own" maxlength="40" placeholder="Например, брусья"></label><button class="big" style="margin-top:12px" onclick="addOwn()">Создать</button></section><section class="card" style="padding-bottom:4px"><h2 style="margin-bottom:8px">Готовые</h2>${LIB.filter(e=>!d.ex.some(x=>x.id==e.id)).map(e=>`<button class="item" onclick="addEx('${e.id}')"><span>${e.n}</span><span>${e.s}×${e.lo}–${e.hi}</span></button>`).join('')}</section>`;
+ if(ed.x){const e=E(),i=d.ex.indexOf(e);return `<button class="back" onclick="back()">Назад</button><h1>${esc(e.n)}</h1><section class="card" style="margin-top:16px"><label class="f" style="margin:0">Название<input maxlength="40" value="${esc(e.n)}" onchange="setN(this)"></label>${stp('Подходы',e.s,'eS')}${stp('Повторы от',e.lo,'eLo')}${stp('Повторы до',e.hi,'eHi')}${stp('Шаг веса',e.st?kg(e.st):'без веса','eSt')}<div class="seg" style="margin-bottom:0">${[['','Всего'],['на руку','На руку'],['на ногу','На ногу']].map(([u,n])=>`<button class="${(e.u||'')==u?'on':''}" onclick="eU('${u}')">${n}</button>`).join('')}</div><label class="f">Варианты через запятую, чередуются сами<input value="${esc((e.vars||[]).join(', '))}" placeholder="Например, широкий хват, узкий хват" onchange="setV(this)"></label></section><div class="three"><button class="alt" ${i?'':'disabled'} onclick="mv(-1)">Выше</button><button class="alt" ${i<d.ex.length-1?'':'disabled'} onclick="mv(1)">Ниже</button><button class="alt" onclick="rmEx()">Удалить</button></div>`}
+ return `<button class="back" onclick="back()">Назад</button><h1>День ${S.plan.indexOf(d)+1}</h1><section class="card" style="margin-top:16px"><label class="f" style="margin:0">Название<input maxlength="40" value="${esc(d.t)}" onchange="setT(this)"></label>${stp('Отдых',Math.floor(d.rest/60)+':'+String(d.rest%60).padStart(2,'0'),'dR')}</section><section class="card" style="padding-bottom:4px"><h2 style="margin-bottom:8px">Упражнения</h2>${d.ex.map(e=>`<button class="item" onclick="open_({d:${d.id},x:'${e.id}',day:1})"><span>${esc(e.n)}</span><span>${e.s}×${e.lo}–${e.hi}</span></button>`).join('')||'<p class="dim" style="padding-bottom:12px">Пока пусто</p>'}</section><button class="big" onclick="open_({d:${d.id},add:1})">Добавить упражнение</button><button class="alt" ${S.plan.length>1?'':'disabled'} onclick="rmDay()">Удалить день</button>`}
+function back(){if(tab=='plan'&&ed){const a=document.activeElement;if(a&&a.blur)a.blur();open_(ed.add||ed.day?{d:ed.d}:null);return true}if(tab!='day'){go('day');return true}return false}
+const lim=(v,a,b)=>Math.min(b,Math.max(a,v));
+function eS(d){const e=E();e.s=lim(e.s+d,1,6);draw()}
+function eLo(d){const e=E();e.lo=lim(e.lo+d,1,100);e.hi=Math.max(e.hi,e.lo);draw()}
+function eHi(d){const e=E();e.hi=lim(e.hi+d,1,100);e.lo=Math.min(e.lo,e.hi);draw()}
+function eSt(d){const e=E(),a=[0,.5,1,2.5,5];e.st=a[lim(a.indexOf(e.st||0)+d,0,4)];draw()}
+function eU(u){E().u=u;draw()}
+function setN(i){const v=i.value.trim();if(v){E().n=v;document.querySelector('h1').textContent=v}save()}
+function setV(i){E().vars=i.value.split(',').map(s=>s.trim()).filter(Boolean);save()}
+function setT(i){const v=i.value.trim();if(v)D(ed.d).t=v;save()}
+function dR(d){const x=D(ed.d);x.rest=lim(x.rest+d*15,15,300);draw()}
+function mv(k){const a=D(ed.d).ex,i=a.findIndex(e=>e.id==ed.x);[a[i],a[i+k]]=[a[i+k],a[i]];draw()}
+function rmEx(){if(!confirm('Убрать упражнение из дня? История останется.'))return;const x=D(ed.d);x.ex=x.ex.filter(e=>e.id!=ed.x);if(S.cur&&S.cur.day==x.id)delete S.cur.sets[ed.x];open_({d:ed.d})}
+function addEx(id){D(ed.d).ex.push(lib(id)[0]);open_({d:ed.d})}
+function addOwn(){const n=$('own').value.trim();if(!n)return;const id='c'+Date.now();D(ed.d).ex.push({id,n,s:3,lo:8,hi:12,w:0,st:1,u:'',vars:[]});open_({d:ed.d,x:id,day:1})}
+function addDay(){const id=Math.max(...S.plan.map(d=>d.id),...S.log.map(l=>l.day))+1;S.plan.push({id,t:'Новый день',rest:90,ex:[]});open_({d:id})}
+function rmDay(){if(!confirm('Удалить день из плана? История останется.'))return;S.plan=S.plan.filter(d=>d.id!=ed.d);if(S.cur&&S.cur.day==ed.d){S.cur=null;stopRest()}open_(null)}
+function reset(){if(!confirm('Вернуть исходный план? Твои изменения в плане пропадут, история останется.'))return;S.plan=DEF();S.cur=null;stopRest();draw()}
+function startRest(){end=Date.now()+D(S.cur.day).rest*1e3;tick()}
 function stopRest(){end=0;tick()}
 function tick(){const r=$('rest');if(!end){r.style.display='none';return}const s=Math.ceil((end-Date.now())/1e3);
  if(s<=0){end=0;r.style.display='none';if(navigator.vibrate)navigator.vibrate([200,100,200]);return}
