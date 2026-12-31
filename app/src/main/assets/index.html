@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Турник</title>
+<style>
+:root{color-scheme:dark;--bg:#1b1d22;--card:#25282f;--line:#393d47;--text:#ece8e1;--dim:#a5a8b0;--hot:#ff7a45}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 Roboto,system-ui,sans-serif;padding:16px 16px 150px;user-select:none}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0}
+h1{font-size:28px;line-height:1.15;margin:4px 0 2px}h2{font-size:18px;margin:0}
+p{margin:0}.dim{color:var(--dim);font-size:14px}
+.seg{display:flex;gap:8px;margin:16px 0}.seg button{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);color:var(--dim)}
+.seg .on{border-color:var(--hot);color:var(--text)}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px}
+.sets{display:flex;gap:8px;margin-top:12px}
+.set{flex:1;height:56px;border-radius:12px;border:1.5px dashed var(--line);color:var(--dim);font-size:20px}
+.set.done{background:var(--hot);border:1.5px solid var(--hot);color:#1b1d22;font-weight:700}.set.sel{outline:2px solid var(--text);outline-offset:2px}
+.row{display:flex;align-items:center;justify-content:space-between;margin-top:12px;gap:8px}
+.step{display:flex;align-items:center;gap:4px}.step button{width:48px;height:48px;border-radius:12px;background:var(--line);font-size:22px}.step b{min-width:76px;text-align:center}
+.hint{color:var(--hot);font-size:14px;margin-top:8px}
+.big{width:100%;min-height:56px;border-radius:14px;background:var(--text);color:#1b1d22;font-weight:700;margin-top:4px}.big:disabled{opacity:.35}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:flex}
+nav button{flex:1;height:60px;color:var(--dim)}nav .on{color:var(--hot);font-weight:700}
+#rest{position:fixed;left:16px;right:16px;bottom:72px;background:var(--text);color:#1b1d22;border-radius:14px;height:52px;padding:0 16px;display:none;align-items:center;justify-content:space-between;font-weight:700}
+#rest button{height:52px;padding-left:20px}
+input{width:100%;height:48px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:0 12px;user-select:text}
+label{flex:1;font-size:14px;color:var(--dim)}.del{min-height:48px;min-width:48px;color:var(--dim);font-size:14px}
+</style></head><body><main id="app"></main>
+<div id="rest"><span id="rt"></span><button onclick="stopRest()">Убрать</button></div>
+<nav id="nav"></nav>
+<script>
+const GRIPS=['обычный хват','широкий хват','узкий обратный хват'];
+const PLAN={1:{t:'Спина и бицепс',rest:120,ex:[
+ {id:'pull',n:'Подтягивания',s:3,lo:8,hi:11,w:0,st:2.5},
+ {id:'curl',n:'Сгибания',s:3,lo:8,hi:12,w:10,st:1,u:'на руку'},
+ {id:'legs',n:'Подъёмы ног в висе',s:2,lo:8,hi:15,tip:'В конце подкрути таз к рёбрам'}]},
+2:{t:'Грудь, плечи, трицепс, ноги',rest:75,ex:[
+ {id:'push',n:'Отжимания',s:3,lo:10,hi:20,w:0,st:2.5,tip:'Почти до отказа'},
+ {id:'side',n:'Махи в сторону',s:3,lo:12,hi:20,w:5,st:1,u:'на руку',tip:'Веди локтем, не выше плеча'},
+ {id:'tri',n:'Разгибания из-за головы',s:2,lo:15,hi:20,w:5,st:1,u:'на руку',tip:'Проверь замки на гантели'},
+ {id:'bulg',n:'Болгарские приседания',s:2,lo:10,hi:15,w:0,st:1,u:'на ногу'}]}};
+let S={log:[],w:{},cur:null,meas:[]},tab='day',sel=null,end=0;
+try{S=Object.assign(S,JSON.parse(localStorage.turnik||'{}'))}catch(e){}
+const save=()=>{try{localStorage.turnik=JSON.stringify(S)}catch(e){}};
+const $=i=>document.getElementById(i);
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+const fd=s=>new Date(s+'T12:00').toLocaleDateString('ru',{day:'numeric',month:'long',weekday:'short'});
+const kg=x=>x?String(x).replace('.',',')+' кг':'без веса';
+const any=c=>c&&Object.values(c.sets).some(a=>a.some(Boolean));
+const next=()=>S.log.length?3-S.log[S.log.length-1].day:1;
+function cur(){if(!S.cur)S.cur={day:next(),sets:{}};return S.cur}
+const cnt=d=>S.log.filter(l=>l.day==d).length;
+function vari(e){if(e.id=='pull')return GRIPS[cnt(1)%3];if(e.id=='curl')return cnt(1)%2?'молот':'обычные';return ''}
+const wt=e=>S.w[e.id]??e.w;
+function last(e){const v=vari(e);for(let i=S.log.length;i--;){const x=S.log[i].ex.find(x=>x.id==e.id&&x.v==v);if(x)return x}}
+function dayView(){const c=cur(),P=PLAN[c.day];
+ let h=`<p class="dim">${fd(today())}</p><h1>${P.t}</h1><div class="seg">${[1,2].map(d=>`<button class="${c.day==d?'on':''}" onclick="pick(${d})">День ${d}</button>`).join('')}</div>`;
+ for(const e of P.ex){const a=c.sets[e.id]||[],v=vari(e),l=last(e),f=sel&&sel[0]==e.id;
+  h+=`<section class="card"><h2>${e.n}</h2><p class="dim">${[v,`${e.s}×${e.lo}–${e.hi}${e.u?' '+e.u:''}`].filter(Boolean).join(', ')}</p>`;
+  if(l)h+=`<p class="dim">В прошлый раз: ${l.r.join(', ')}${e.st?' ('+kg(l.w)+')':''}</p>`;
+  else if(e.tip)h+=`<p class="dim">${e.tip}</p>`;
+  if(l&&e.st&&l.w>=wt(e)&&l.r.length>=e.s&&l.r.every(r=>r>=e.hi))h+=`<p class="hint">Все подходы по максимуму, добавь вес</p>`;
+  h+=`<div class="sets">${Array.from({length:e.s},(_,i)=>`<button aria-label="Подход ${i+1}" class="set ${a[i]?'done':''} ${f&&sel[1]==i?'sel':''}" onclick="tap('${e.id}',${i})">${a[i]||i+1}</button>`).join('')}</div>`;
+  if(f)h+=`<div class="row"><span>Повторы</span><div class="step"><button aria-label="Меньше" onclick="rep(-1)">−</button><b>${a[sel[1]]}</b><button aria-label="Больше" onclick="rep(1)">+</button></div></div>`;
+  if(e.st)h+=`<div class="row"><span class="dim">Вес</span><div class="step"><button aria-label="Меньше вес" onclick="wgt('${e.id}',-1)">−</button><b>${kg(wt(e))}</b><button aria-label="Больше вес" onclick="wgt('${e.id}',1)">+</button></div></div>`;
+  h+='</section>'}
+ return h+`<button class="big" ${any(c)?'':'disabled'} onclick="fin()">Закончить день</button><p class="dim" style="margin-top:12px">Подходы можно раскидать по дню. Оставляй 1–2 повтора в запасе. Один день в неделю отдыхай.</p>`}
+function histView(){let h='<h1>История</h1><p class="dim" style="margin-bottom:16px">Тренировок: '+S.log.length+'</p>';
+ if(!S.log.length)h+='<div class="card">Закончи первую тренировку, и она появится здесь.</div>';
+ S.log.map((l,i)=>[l,i]).reverse().forEach(([l,i])=>{h+=`<section class="card"><div class="row" style="margin:0"><h2>${fd(l.d)}</h2><button class="del" onclick="del('log',${i})">Удалить</button></div>${l.ex.map(x=>`<p>${x.n}${x.v?', '+x.v:''}: ${x.r.join(', ')}${x.w?' ('+kg(x.w)+')':''}</p>`).join('')}</section>`});return h}
+function measView(){let h=`<h1>Замеры</h1><p class="dim" style="margin-bottom:16px">Раз в месяц, утром, до тренировки. Руку меряй расслабленной.</p><section class="card"><div class="row" style="margin:0"><label>Рука, см<input id="arm" inputmode="decimal"></label><label>Талия, см<input id="waist" inputmode="decimal"></label></div><button class="big" style="margin-top:12px" onclick="addM()">Сохранить замер</button></section>`;
+ S.meas.map((m,i)=>[m,i]).reverse().forEach(([m,i])=>{h+=`<section class="card row" style="margin-top:0"><div><h2>${fd(m.d)}</h2><p>${[m.arm&&'Рука '+m.arm+' см',m.waist&&'Талия '+m.waist+' см'].filter(Boolean).join(', ').replace(/\./g,',')}</p></div><button class="del" onclick="del('meas',${i})">Удалить</button></section>`});return h}
+function draw(){$('app').innerHTML={day:dayView,hist:histView,meas:measView}[tab]();
+ $('nav').innerHTML=[['day','Сегодня'],['hist','История'],['meas','Замеры']].map(([k,t])=>`<button class="${tab==k?'on':''}" onclick="go('${k}')">${t}</button>`).join('');save()}
+function go(t){tab=t;sel=null;draw();scrollTo(0,0)}
+function pick(d){if(d==S.cur.day)return;if(any(S.cur)&&!confirm('Сменить день? Отмеченные подходы сбросятся.'))return;S.cur={day:d,sets:{}};sel=null;stopRest();draw()}
+const ex=id=>PLAN[S.cur.day].ex.find(e=>e.id==id);
+function tap(id,i){const a=S.cur.sets[id]=S.cur.sets[id]||[],e=ex(id);
+ if(!a[i]){const l=last(e);a[i]=(l&&l.r[i])||e.lo;sel=[id,i];startRest()}
+ else if(sel&&sel[0]==id&&sel[1]==i){a[i]=0;sel=null;stopRest()}else sel=[id,i];draw()}
+function rep(d){const a=S.cur.sets[sel[0]];a[sel[1]]=Math.max(1,a[sel[1]]+d);draw()}
+function wgt(id,d){const e=ex(id);S.w[id]=Math.max(0,wt(e)+d*e.st);draw()}
+function fin(){const c=S.cur;const x=PLAN[c.day].ex.map(e=>({id:e.id,n:e.n,v:vari(e),w:e.st?wt(e):0,r:(c.sets[e.id]||[]).filter(Boolean)})).filter(x=>x.r.length);
+ S.log.push({d:today(),day:c.day,ex:x});S.cur=null;stopRest();go('hist')}
+function del(k,i){if(confirm('Удалить запись?')){S[k].splice(i,1);if(!any(S.cur))S.cur=null;draw()}}
+function addM(){const g=i=>{const v=parseFloat($(i).value.replace(',','.'));return v>0?v:0};const m={d:today(),arm:g('arm'),waist:g('waist')};if(m.arm||m.waist){S.meas.push(m);draw()}}
+function startRest(){end=Date.now()+PLAN[S.cur.day].rest*1e3;tick()}
+function stopRest(){end=0;tick()}
+function tick(){const r=$('rest');if(!end){r.style.display='none';return}const s=Math.ceil((end-Date.now())/1e3);
+ if(s<=0){end=0;r.style.display='none';if(navigator.vibrate)navigator.vibrate([200,100,200]);return}
+ r.style.display='flex';$('rt').textContent='Отдых '+Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+setInterval(tick,500);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&tab=='day')draw()});
+draw();
+</script></body></html>
